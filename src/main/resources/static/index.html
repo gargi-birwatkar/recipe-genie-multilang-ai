@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="app_title">AI Recipe Genie</title> 
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* --- General Styling --- */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FFFBEB; /* A warm, inviting yellow background */
+        }
+        
+        /* --- Background Animation Styling --- */
+        .food-item {
+            position: absolute;
+            font-size: 2rem;
+            animation: float 15s infinite linear;
+            opacity: 0.7;
+            user-select: none;
+        }
+        @keyframes float {
+            0% { transform: translateY(100vh) rotate(0deg); }
+            100% { transform: translateY(-100vh) rotate(360deg); }
+        }
+        
+        /* --- Recipe Output Styling (ENHANCED COLORS, EMOJIS, AND ANIMATION) --- */
+        #outputSection {
+            background-color: #FFFFFF;
+            border: 2px solid #FCD34D;
+            box-shadow: 0 10px 15px -3px rgba(217, 119, 6, 0.15), 0 4px 6px -2px rgba(217, 119, 6, 0.08);
+        }
+
+        #recipeOutput {
+            padding-top: 0.5rem;
+            color: #2D3748;
+        }
+        
+        /* Recipe Title (h1) */
+        #recipeOutput h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-top: 0.5rem;
+            margin-bottom: 0.75rem;
+            color: #92400E; /* Deep brown/orange for main title */
+            border-bottom: 4px solid #FCD34D;
+            padding-bottom: 0.5rem;
+        }
+        
+        /* Section Headings (h2) - Ingredients, Instructions, Tips */
+        #recipeOutput h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-top: 2.5rem;
+            margin-bottom: 1rem;
+            color: #4A5568;
+            background-color: #FEF3C7; /* Light yellow background */
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border-left: 5px solid #D97706; /* Orange side bar */
+            display: flex;
+            align-items: center;
+        }
+
+        /* Add Emojis to H2 Headings */
+        #recipeOutput h2::before {
+            content: "";
+            margin-right: 10px;
+            font-size: 1.5em;
+        }
+        #recipeOutput h2:nth-of-type(1)::before { content: "📝"; } /* Ingredients */
+        #recipeOutput h2:nth-of-type(2)::before { content: "🔥"; } /* Instructions */
+        #recipeOutput h2:nth-of-type(3)::before { content: "💡"; } /* Tips */
+        
+        /* Subheadings (h3) */
+        #recipeOutput h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            color: #2D3748;
+        }
+
+        /* --- List Styling (Ingredients and Instructions) --- */
+        #recipeOutput ul, #recipeOutput ol {
+            margin-left: 0; /* Important: Removes default list margin */
+            margin-bottom: 1.5rem;
+            line-height: 1.7;
+            padding-left: 0; /* Important: Removes default list padding */
+            list-style-type: none; /* Hide default markers for both lists */
+        }
+
+        /* Style for bullet points (Ingredients) */
+        #recipeOutput ul li {
+            font-size: 1.1rem;
+            margin-bottom: 0.75rem;
+            padding-left: 1.5rem;
+            color: #5A6A85;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+        #recipeOutput ul li::before {
+            content: "🥕"; /* Ingredient Emoji */
+            position: absolute;
+            left: 0;
+            color: #D97706;
+        }
+        #recipeOutput ul li:hover {
+            background-color: #FFFDF0;
+            border-radius: 4px;
+        }
+
+        /* --- Instruction Checklist Styling (OL) --- */
+        #recipeOutput ol {
+            counter-reset: instruction-counter; /* Initialize counter */
+        }
+        
+        #recipeOutput ol li {
+            counter-increment: instruction-counter; /* Increment counter */
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+            padding-left: 3.5rem; /* Space for custom number/checkmark and line */
+            border-left: 4px solid #FCD34D;
+            padding-top: 0.25rem;
+            padding-bottom: 0.25rem;
+            transition: transform 0.2s, background-color 0.2s, border-left-color 0.2s;
+            cursor: pointer; /* Indicate clickability */
+            user-select: none;
+            position: relative; /* Needed for absolute positioning of ::before */
+        }
+
+        /* Custom Number Marker (Default) */
+        #recipeOutput ol li::before {
+            content: counter(instruction-counter); /* Display the number */
+            position: absolute;
+            left: 1.5rem; /* Position the number/checkmark */
+            top: 50%;
+            transform: translateY(-50%);
+            font-weight: 800;
+            color: #92400E;
+            min-width: 1rem; /* Ensure space for double digits */
+            text-align: right;
+            transition: color 0.2s;
+        }
+
+        #recipeOutput ol li:hover {
+            transform: translateX(3px);
+            background-color: #FFFDF0;
+            border-radius: 4px;
+        }
+
+        /* Completed Instruction Style: CHECKMARK & STRIKETHROUGH */
+        #recipeOutput .completed-instruction {
+            color: #A0AEC0 !important; /* Lighter/grayed-out text */
+            text-decoration: line-through;
+            border-left: 4px solid #48BB78 !important; /* Green line for completed status */
+            opacity: 0.8;
+            transform: none !important;
+            background-color: transparent !important;
+        }
+
+        /* Completed Instruction Marker: Replace number with Checkmark */
+        #recipeOutput .completed-instruction::before {
+            content: "✅" !important; /* Replace number with checkmark emoji */
+            font-size: 1.2em;
+            color: #48BB78; /* Green checkmark color */
+        }
+
+        /* Paragraphs (Description, Details) */
+        #recipeOutput p {
+            font-size: 1.1rem;
+            color: #5A6A85;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen relative">
+    
+    <div id="animation-container" class="fixed inset-0 pointer-events-none z-0 overflow-hidden"></div>
+
+    <div class="absolute top-4 left-4 z-20">
+        <label for="language" class="sr-only" data-i18n="language_label">Select Language:</label>
+        <select id="language" name="language" class="block pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-yellow-500 focus:border-yellow-500 sm:text-sm rounded-md shadow-md bg-white/90">
+            <option value="English">English</option>
+            <option value="Spanish">Español (Spanish)</option>
+            <option value="Hindi">हिन्दी (Hindi)</option>
+            <option value="French">Français (French)</option>
+            <option value="German">Deutsch (German)</option>
+            <option value="Marathi">मराठी (Marathi)</option>
+            <option value="Sindhi">سنڌي (Sindhi)</option>
+            <option value="Gujarati">ગુજરાતી (Gujarati)</option>
+        </select>
+    </div>
+
+    <div class="relative z-10 p-4 md:p-8 max-w-4xl mx-auto">
+        <header class="text-center my-8">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-gray-800" data-i18n="app_title">AI Recipe Genie 🧞</h1>
+            <p class="mt-2 text-gray-600" data-i18n="app_tagline">Enter your ingredients or a search query to create your next meal.</p>
+        </header>
+
+        <form id="recipeForm" class="bg-white p-6 md:p-8 rounded-xl shadow-2xl border border-yellow-300">
+            
+            <div class="flex space-x-4 mb-6">
+                <label class="inline-flex items-center">
+                    <input type="radio" name="type" value="ingredient" checked class="form-radio text-yellow-500" id="radioIngredient">
+                    <span class="ml-2 text-gray-700" data-i18n="type_ingredient">Recipe from Ingredients</span>
+                </label>
+                <label class="inline-flex items-center">
+                    <input type="radio" name="type" value="search" class="form-radio text-yellow-500" id="radioSearch">
+                    <span class="ml-2 text-gray-700" data-i18n="type_search">Recipe Search</span>
+                </label>
+            </div>
+
+            <div id="inputIngredient" class="mb-4">
+                <label for="ingredients" class="block text-sm font-medium text-gray-700" data-i18n="label_ingredients">List of Ingredients</label>
+                <textarea id="ingredients" name="ingredients" rows="3" class="mt-1 block w-full border border-gray-300 rounded-md shadow-inner p-3 focus:ring-yellow-500 focus:border-yellow-500" data-i18n-placeholder="label_ingredients_placeholder" placeholder="e.g., chicken, pasta, cream"></textarea>
+            </div>
+
+            <div id="inputSearch" class="mb-4 hidden">
+                <label for="query" class="block text-sm font-medium text-gray-700" data-i18n="label_query">Recipe Search Query</label>
+                <input type="text" id="query" name="query" class="mt-1 block w-full border border-gray-300 rounded-md shadow-inner p-3 focus:ring-yellow-500 focus:border-yellow-500" data-i18n-placeholder="label_query_placeholder" placeholder="e.g., Thai Green Curry">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label for="difficulty" class="block text-sm font-medium text-gray-700" data-i18n="label_difficulty">Difficulty Preference</label>
+                    <select id="difficulty" name="difficulty" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-yellow-500 focus:border-yellow-500 sm:text-sm rounded-md shadow-inner">
+                        <option value="Uncle Roger" data-i18n="opt_easy">Easy & Simple (Uncle Roger)</option>
+                        <option value="Sanjeev Kapoor" data-i18n="opt_home">Authentic Home-style (Sanjeev Kapoor)</option>
+                        <option value="Gordon Ramsay" data-i18n="opt_advanced">Advanced & Gourmet (Gordon Ramsay)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="preferences" class="block text-sm font-medium text-gray-700" data-i18n="label_preferences">Flavor Preferences</label>
+                    <input type="text" id="preferences" name="preferences" class="mt-1 block w-full border border-gray-300 rounded-md shadow-inner p-3 focus:ring-yellow-500 focus:border-yellow-500" data-i18n-placeholder="label_preferences_placeholder" placeholder="e.g., extra spicy, sweet">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div>
+                    <label for="allergies" class="block text-sm font-medium text-gray-700" data-i18n="label_allergies">Allergies</label>
+                    <input type="text" id="allergies" name="allergies" class="mt-1 block w-full border border-gray-300 rounded-md shadow-inner p-3 focus:ring-yellow-500 focus:border-yellow-500" data-i18n-placeholder="label_allergies_placeholder" placeholder="e.g., peanuts, gluten">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700" data-i18n="label_diets">Dietary Filters</label>
+                    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" name="diets" value="Vegetarian" class="form-checkbox text-yellow-500 rounded">
+                            <span class="ml-2 text-sm text-gray-700" data-i18n="diet_veg">Vegetarian</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" name="diets" value="Vegan" class="form-checkbox text-yellow-500 rounded">
+                            <span class="ml-2 text-sm text-gray-700" data-i18n="diet_vegan">Vegan</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" name="diets" value="Keto" class="form-checkbox text-yellow-500 rounded">
+                            <span class="ml-2 text-sm text-gray-700" data-i18n="diet_keto">Keto</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" name="diets" value="Paleo" class="form-checkbox text-yellow-500 rounded">
+                            <span class="ml-2 text-sm text-gray-700" data-i18n="diet_paleo">Paleo</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition duration-200" data-i18n="btn_generate">
+                Generate Recipe
+            </button>
+        </form>
+
+        <div id="outputSection" class="mt-8 p-6 md:p-8 rounded-xl shadow-2xl border border-yellow-300 hidden">
+            <h2 class="text-2xl font-semibold text-gray-800 border-b pb-2 mb-4" data-i18n="output_title">Generated Recipe</h2>
+            
+            <div id="loading" class="text-center py-10 hidden">
+                <svg class="animate-spin mx-auto h-8 w-8 text-orange-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p class="mt-2 text-orange-500" data-i18n="loading_text">Cooking up your genius recipe...</p>
+            </div>
+
+            <div id="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative hidden mb-4" role="alert">
+                <strong class="font-bold" data-i18n="error_oops">Oops!</strong>
+                <span class="block sm:inline" id="errorText"></span>
+            </div>
+
+            <div id="recipeOutput" class="prose max-w-none">
+                </div>
+
+            <button id="downloadPdfButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition duration-200 mt-6 hidden" data-i18n="btn_download">
+                Download Recipe as PDF 📥
+            </button>
+        </div>
+
+        <footer class="text-center mt-10 pb-10 text-gray-500 text-sm" data-i18n="footer_text">
+            Powered by Gemini API & Spring Boot.
+        </footer>
+    </div>
+
+    <script>
+        // Global variable to store the recipe title for PDF filename
+        let currentRecipeTitle = "AI_Recipe_Genie_Recipe";
+
+        // --- TRANSLATION DATA (i18n - Unchanged) ---
+        const translations = {
+            "English": {
+                "app_title": "AI Recipe Genie 🧞",
+                "app_tagline": "Enter your ingredients or a search query to create your next meal.",
+                "language_label": "Select Language:",
+                "type_ingredient": "Recipe from Ingredients",
+                "type_search": "Recipe Search",
+                "label_ingredients": "List of Ingredients",
+                "label_ingredients_placeholder": "e.g., chicken, pasta, cream",
+                "label_query": "Recipe Search Query",
+                "label_query_placeholder": "e.g., Thai Green Curry",
+                "label_difficulty": "Difficulty Preference",
+                "label_preferences": "Flavor Preferences",
+                "label_preferences_placeholder": "e.g., extra spicy, sweet",
+                "label_allergies": "Allergies",
+                "label_allergies_placeholder": "e.g., peanuts, gluten",
+                "label_diets": "Dietary Filters",
+                "diet_veg": "Vegetarian",
+                "diet_vegan": "Vegan",
+                "diet_keto": "Keto",
+                "diet_paleo": "Paleo",
+                "opt_easy": "Easy & Simple (Uncle Roger)",
+                "opt_home": "Authentic Home-style (Sanjeev Kapoor)",
+                "opt_advanced": "Advanced & Gourmet (Gordon Ramsay)",
+                "btn_generate": "Generate Recipe",
+                "output_title": "Generated Recipe",
+                "loading_text": "Cooking up your genius recipe...",
+                "error_oops": "Oops!",
+                "btn_download": "Download Recipe as PDF 📥",
+                "footer_text": "Powered by Gemini API & Spring Boot.",
+                "err_recipe_empty": "Recipe generation succeeded but returned no content."
+            },
+            "Spanish": {
+                "app_title": "Genio de Recetas IA 🧞",
+                "app_tagline": "Ingrese sus ingredientes o una consulta de búsqueda para crear su próxima comida.",
+                "language_label": "Seleccionar Idioma:",
+                "type_ingredient": "Receta a partir de Ingredientes",
+                "type_search": "Búsqueda de Recetas",
+                "label_ingredients": "Lista de Ingredientes",
+                "label_ingredients_placeholder": "ej. pollo, pasta, crema",
+                "label_query": "Consulta de Búsqueda",
+                "label_query_placeholder": "ej. Curry Verde Tailandés",
+                "label_difficulty": "Preferencia de Dificultad",
+                "label_preferences": "Preferencias de Sabor",
+                "label_preferences_placeholder": "ej. extra picante, dulce",
+                "label_allergies": "Alergias",
+                "label_allergies_placeholder": "ej. cacahuetes, gluten",
+                "label_diets": "Filtros Dietéticos",
+                "diet_veg": "Vegetariana",
+                "diet_vegan": "Vegana",
+                "diet_keto": "Keto",
+                "diet_paleo": "Paleo",
+                "opt_easy": "Fácil y Sencillo (Uncle Roger)",
+                "opt_home": "Estilo Casero Auténtico (Sanjeev Kapoor)",
+                "opt_advanced": "Avanzado y Gourmet (Gordon Ramsay)",
+                "btn_generate": "Generar Receta",
+                "output_title": "Receta Generada",
+                "loading_text": "Cocinando tu receta genial...",
+                "error_oops": "¡Ups!",
+                "btn_download": "Descargar Receta en PDF 📥",
+                "footer_text": "Impulsado por Gemini API y Spring Boot.",
+                "err_recipe_empty": "La generación de la receta fue exitosa pero no devolvió contenido."
+            },
+            "Hindi": {
+                "app_title": "एआई रेसिपी जीनी 🧞",
+                "app_tagline": "अपनी अगली भोजन बनाने के लिए सामग्री या खोज प्रश्न दर्ज करें।",
+                "language_label": "भाषा चुनें:",
+                "type_ingredient": "सामग्री से रेसिपी",
+                "type_search": "रेसिपी खोज",
+                "label_ingredients": "सामग्री की सूची",
+                "label_ingredients_placeholder": "उदा. चिकन, पास्ता, क्रीम",
+                "label_query": "रेसिपी खोज प्रश्न",
+                "label_query_placeholder": "उदा. थाई ग्रीन करी",
+                "label_difficulty": "मुश्किल की प्राथमिकता",
+                "label_preferences": "स्वाद प्राथमिकताएँ",
+                "label_preferences_placeholder": "उदा. ज़्यादा मसालेदार, मीठा",
+                "label_allergies": "एलर्जी",
+                "label_allergies_placeholder": "उदा. मूंगफली, ग्लूटेन",
+                "label_diets": "आहार फिल्टर",
+                "diet_veg": "शाकाहारी",
+                "diet_vegan": "वीगन",
+                "diet_keto": "कीटो",
+                "diet_paleo": "पैलियो",
+                "opt_easy": "आसान और सरल (अंकल रोजर)",
+                "opt_home": "प्रामाणिक घरेलू शैली (संजीव कपूर)",
+                "opt_advanced": "उन्नत और स्वादिष्ट (गॉर्डन रैमसे)",
+                "btn_generate": "रेसिपी बनाएं",
+                "output_title": "जनरेटेड रेसिपी",
+                "loading_text": "आपकी शानदार रेसिपी पक रही है...",
+                "error_oops": "अरे नहीं!",
+                "btn_download": "रेसिपी को PDF के रूप में डाउनलोड करें 📥",
+                "footer_text": "जेमिनी एपीआई और स्प्रिंग बूट द्वारा संचालित।",
+                "err_recipe_empty": "रेसिपी जनरेशन सफल रहा लेकिन कोई सामग्री वापस नहीं आई।"
+            },
+            "Marathi": {
+                "app_title": "एआय रेसिपी जिनी 🧞",
+                "app_tagline": "आपले पुढचे जेवण तयार करण्यासाठी साहित्य किंवा शोध क्वेरी प्रविष्ट करा.",
+                "language_label": "भाषा निवडा:",
+                "type_ingredient": "साहित्यातून रेसिपी",
+                "type_search": "रेसिपी शोधा",
+                "label_ingredients": "साहित्य यादी",
+                "label_ingredients_placeholder": "उदा. चिकन, पास्ता, मलई",
+                "label_query": "रेसिपी शोध क्वेरी",
+                "label_query_placeholder": "उदा. थाई ग्रीन करी",
+                "label_difficulty": "कठीणतेची पसंती",
+                "label_preferences": "चवीच्या पसंती",
+                "label_preferences_placeholder": "उदा. जास्त मसालेदार, गोड",
+                "label_allergies": "ऍलर्जी",
+                "label_allergies_placeholder": "उदा. शेंगदाणे, ग्लूटेन",
+                "label_diets": "आहार फिल्टर",
+                "diet_veg": "शाकाहारी",
+                "diet_vegan": "वीगन",
+                "diet_keto": "कीटो",
+                "diet_paleo": "पॅलेओ",
+                "opt_easy": "सोपे आणि साधे (अंकल रोजर)",
+                "opt_home": "वास्तविक घरगुती शैली (संजीव कपूर)",
+                "opt_advanced": "प्रगत आणि गोरमेट (गॉर्डन रॅमसे)",
+                "btn_generate": "रेसिपी तयार करा",
+                "output_title": "तयार केलेली रेसिपी",
+                "loading_text": "तुमची उत्कृष्ट रेसिपी तयार होत आहे...",
+                "error_oops": "अरे देवा!",
+                "btn_download": "रेसिपी PDF म्हणून डाउनलोड करा 📥",
+                "footer_text": "जेमिनी एपीआय आणि स्प्रिंग बूट द्वारे समर्थित.",
+                "err_recipe_empty": "रेसिपी निर्मिती यशस्वी झाली पण कोणतीही सामग्री परत आली नाही."
+            },
+            "Sindhi": {
+                "app_title": "اي آءِ ريسپي جيني 🧞",
+                "app_tagline": "پنهنجي ايندڙ کاڌي کي ٺاهڻ لاءِ پنهنجي اجزاء يا ڳولا جي سوال داخل ڪريو.",
+                "language_label": "ٻولي چونڊيو:",
+                "type_ingredient": "اجزاء مان ترڪيب",
+                "type_search": "ترڪيب ڳولا",
+                "label_ingredients": "اجزاء جي فهرست",
+                "label_ingredients_placeholder": "مثال طور ڪڪڙ، پاستا، ڪريم",
+                "label_query": "ترڪيب ڳولا سوال",
+                "label_query_placeholder": "مثال طور ٿائي گرين ڪيري",
+                "label_difficulty": "مشڪل جي ترجيح",
+                "label_preferences": "ذائقي جون ترجيحون",
+                "label_preferences_placeholder": "مثال طور وڌيڪ مصالحي دار، مٺو",
+                "label_allergies": "الرجيز",
+                "label_allergies_placeholder": "مثال طور مونگ، گلوٽين",
+                "label_diets": "غذائي فلٽر",
+                "diet_veg": "سبزي خور",
+                "diet_vegan": "ويگن",
+                "diet_keto": "ڪيٽو",
+                "diet_paleo": "پاليو",
+                "opt_easy": "آسان ۽ سادو (انڪل راجر)",
+                "opt_home": "مستند گهرو انداز (سنجيو ڪپور)",
+                "opt_advanced": "ترقي يافته ۽ گورميٽ (گورڊن رامسي)",
+                "btn_generate": "ترڪيب ٺاهيو",
+                "output_title": "ٺاهيل ترڪيب",
+                "loading_text": "پنهنجي شاندار ترڪيب پچائي رهيو آهي...",
+                "error_oops": "اوپس!",
+                "btn_download": "ترڪيب کي PDF طور ڊائونلوڊ ڪريو 📥",
+                "footer_text": "جيمني API ۽ اسپرنگ بوٽ طرفان طاقتور.",
+                "err_recipe_empty": "ترڪيب جي پيداوار ڪامياب ٿي پر ڪو به مواد واپس نه ڪيو ويو."
+            },
+            "Gujarati": {
+                "app_title": "AI રેસીપી જીની 🧞",
+                "app_tagline": "તમારી આગામી ભોજન બનાવવા માટે તમારા ઘટકો અથવા શોધ ક્વેરી દાખલ કરો.",
+                "language_label": "ભાષા પસંદ કરો:",
+                "type_ingredient": "ઘટકોમાંથી રેસીપી",
+                "type_search": "રેસીપી શોધ",
+                "label_ingredients": "ઘટકોની સૂચિ",
+                "label_ingredients_placeholder": "દા.ત., ચિકન, પાસ્તા, ક્રીમ",
+                "label_query": "રેસીપી શોધ ક્વેરી",
+                "label_query_placeholder": "દા.ત., થાઈ ગ્રીન કરી",
+                "label_difficulty": "મુશ્કેલીની પસંદગી",
+                "label_preferences": "ફ્લેવર પસંદગીઓ",
+                "label_preferences_placeholder": "દા.ત., વધારાની મસાલેદાર, મીઠી",
+                "label_allergies": "એલર્જી",
+                "label_allergies_placeholder": "દા.ત., મગફળી, ગ્લુટેન",
+                "label_diets": "આહાર ફિલ્ટર્સ",
+                "diet_veg": "શાકાહારી",
+                "diet_vegan": "વેગન",
+                "diet_keto": "કીટો",
+                "diet_paleo": "પેલેઓ",
+                "opt_easy": "સરળ અને સાદું (અંકલ રોજર)",
+                "opt_home": "પ્રમાણિક હોમ-સ્ટાઇલ (સંજીવ કપૂર)",
+                "opt_advanced": "અદ્યતન અને ગોરમેટ (ગોર્ડન રામસે)",
+                "btn_generate": "રેસીપી બનાવો",
+                "output_title": "જનરેટ કરેલી રેસીપી",
+                "loading_text": "તમારી પ્રતિભાશાળી રેસીપી રસોઈ રહી છે...",
+                "error_oops": "અરે ના!",
+                "btn_download": "રેસીપી PDF તરીકે ડાઉનલોડ કરો 📥",
+                "footer_text": "જેમિની API અને સ્પ્રિંગ બૂટ દ્વારા સંચાલિત.",
+                "err_recipe_empty": "રેસીપી જનરેશન સફળ થયું પરંતુ કોઈ સામગ્રી પરત આવી નહીં."
+            }
+        };
+
+        // --- DOM Elements, Handlers, and API Call Logic (Unchanged) ---
+        const form = document.getElementById('recipeForm');
+        const outputSection = document.getElementById('outputSection');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const recipeOutput = document.getElementById('recipeOutput');
+        const radioIngredient = document.getElementById('radioIngredient');
+        const radioSearch = document.getElementById('radioSearch');
+        const inputIngredient = document.getElementById('inputIngredient');
+        const inputSearch = document.getElementById('inputSearch');
+        const languageSelector = document.getElementById('language');
+        const downloadPdfButton = document.getElementById('downloadPdfButton');
+
+        function setLanguage(langKey) {
+            const lang = translations[langKey] || translations["English"];
+            
+            document.querySelectorAll('[data-i18n]').forEach(element => {
+                const key = element.getAttribute('data-i18n');
+                if (lang[key]) {
+                    element.textContent = lang[key];
+                }
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+                const key = element.getAttribute('data-i18n-placeholder');
+                if (lang[key]) {
+                    element.placeholder = lang[key];
+                }
+            });
+
+            document.title = lang["app_title"];
+            localStorage.setItem('websiteLanguage', langKey);
+        }
+
+        languageSelector.addEventListener('change', (e) => {
+            setLanguage(e.target.value);
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const storedLang = localStorage.getItem('websiteLanguage') || 'English';
+            languageSelector.value = storedLang;
+            setLanguage(storedLang);
+        });
+
+        [radioIngredient, radioSearch].forEach(radio => {
+            radio.addEventListener('change', () => {
+                if (radioIngredient.checked) {
+                    inputIngredient.classList.remove('hidden');
+                    inputSearch.classList.add('hidden');
+                } else {
+                    inputSearch.classList.remove('hidden');
+                    inputIngredient.classList.add('hidden');
+                }
+            });
+        });
+
+        function startLoading() {
+            outputSection.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+            downloadPdfButton.classList.add('hidden');
+            recipeOutput.innerHTML = '';
+            loading.classList.remove('hidden');
+        }
+
+        function showError(message) {
+            loading.classList.add('hidden');
+            outputSection.classList.remove('hidden');
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+            downloadPdfButton.classList.add('hidden');
+            recipeOutput.innerHTML = '';
+        }
+
+        /**
+         * Renders the generated recipe (Markdown) into the output area, extracts the title, and adds interactivity.
+         * @param {string} markdown - The recipe content in Markdown format.
+         */
+        function showRecipe(markdown) {
+            loading.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            
+            // 1. Extract the recipe title (first line starting with "Title:") for the PDF filename
+            const lines = markdown.split('\n');
+            const titleLine = lines.find(line => line.toLowerCase().startsWith('title:'));
+            if (titleLine) {
+                let extractedTitle = titleLine.substring(6).trim(); 
+                currentRecipeTitle = extractedTitle.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_') || "AI_Recipe_Genie_Recipe";
+                currentRecipeTitle = currentRecipeTitle.substring(0, 50);
+            }
+
+            // 2. Marked.js is used here to transform Markdown to beautiful HTML
+            recipeOutput.innerHTML = marked.parse(markdown); 
+            
+            // 3. Add Click-to-Complete functionality to Instructions (OL list items)
+            const instructionItems = recipeOutput.querySelectorAll('ol li');
+            instructionItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    // Toggle the 'completed-instruction' class on click, triggering the custom marker change via CSS
+                    this.classList.toggle('completed-instruction');
+                });
+            });
+
+
+            downloadPdfButton.classList.remove('hidden'); // Show the PDF button
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            startLoading();
+
+            const formData = new FormData(form);
+            const currentLang = languageSelector.value;
+
+            const requestBody = {
+                type: formData.get('type'),
+                difficulty: formData.get('difficulty'),
+                preferences: formData.get('preferences'),
+                allergies: formData.get('allergies'),
+                language: currentLang,
+                diets: formData.getAll('diets')
+            };
+
+            if (requestBody.type === 'search') {
+                requestBody.query = formData.get('query');
+            } else {
+                requestBody.ingredients = formData.get('ingredients');
+            }
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                if (!response.ok) {
+                    const errorJson = await response.json();
+                    throw new Error(errorJson.error || 'Internal Server Error');
+                }
+
+                const data = await response.json();
+                if (data.recipe) {
+                    showRecipe(data.recipe);
+                } else {
+                    const translatedError = translations[currentLang]?.err_recipe_empty || translations["English"].err_recipe_empty;
+                    showError(translatedError);
+                }
+            } catch (error) {
+                showError('Error fetching recipe: ' + error.message);
+            }
+        });
+
+        // --- PDF GENERATION LOGIC (NO REPETITION, FIXED MARGINS) ---
+        
+        function generatePdf() {
+            const recipeContent = document.getElementById('outputSection');
+            
+            // 1. Prepare for capture: Temporarily hide UI elements and remove checklist marks
+            errorMessage.classList.add('hidden');
+            downloadPdfButton.classList.add('hidden');
+            loading.classList.add('hidden');
+            
+            // Temporarily remove the completion class to ensure the PDF shows clean, un-struck instructions
+            const completedInstructions = recipeContent.querySelectorAll('.completed-instruction');
+            completedInstructions.forEach(el => {
+                el.classList.remove('completed-instruction');
+            });
+
+
+            html2canvas(recipeContent, { 
+                scale: 2, 
+                logging: false,
+                useCORS: true 
+            }).then(canvas => {
+                const { jsPDF } = window.jspdf;
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'mm', 'a4');
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                
+                // Scale factor for content to fit A4 width inside margins
+                const margin = 10;
+                const contentWidth = pdfWidth - (margin * 2); 
+                const scaleFactor = contentWidth / canvas.width;
+                const imgHeight = canvas.height * scaleFactor;
+                
+                const printableHeight = pdfHeight - (margin * 2); 
+                let currentCanvasY = 0; 
+                
+                // --- 1. First Page ---
+                // Add the first slice, scaled and positioned with margins
+                pdf.addImage(imgData, 'PNG', margin, margin, contentWidth, imgHeight);
+
+                // Advance the tracker by the content height that fits on the page
+                currentCanvasY = pdfHeight; 
+
+                // --- 2. Subsequent Pages ---
+                while (imgHeight > currentCanvasY) {
+                    pdf.addPage();
+                    
+                    // The Y position shifts the image up to show the next slice
+                    let imageY = -currentCanvasY + margin;
+                    
+                    // Add the full image, shifted up by imageY. Page boundary clips the rest.
+                    pdf.addImage(imgData, 'PNG', margin, imageY, contentWidth, imgHeight);
+
+                    // Advance the slice tracker
+                    currentCanvasY += printableHeight;
+                }
+
+                // 3. Download the file
+                const safeFileName = currentRecipeTitle.replace(/[^a-z0-9\s]/gi, '').trim().replace(/\s+/g, '_').toLowerCase();
+                pdf.save(`${safeFileName}.pdf`);
+
+                // 4. Restore hidden UI elements and checklist marks
+                downloadPdfButton.classList.remove('hidden');
+                completedInstructions.forEach(el => {
+                    el.classList.add('completed-instruction');
+                });
+
+            }).catch(error => {
+                showError('PDF download failed: ' + error.message);
+                downloadPdfButton.classList.remove('hidden');
+                
+                // Restore checklist marks if error occurred after class removal
+                recipeContent.querySelectorAll('.completed-instruction').forEach(el => {
+                    el.classList.add('completed-instruction');
+                });
+            });
+        }
+
+        downloadPdfButton.addEventListener('click', generatePdf);
+
+
+        // --- Background Animation Logic (Unchanged) ---
+        const animationContainer = document.getElementById('animation-container');
+        const foodEmojis = ['🍕', '🍔', '🍟', '🍩', '🍪', '🍰', '🍜', '🍣', '🌮', '🥗', '🥑', '🥕', '🥦', '🍓', '🍇'];
+        const itemCount = 30;
+
+        for (let i = 0; i < itemCount; i++) {
+            const foodItem = document.createElement('div');
+            foodItem.classList.add('food-item');
+            foodItem.innerText = foodEmojis[Math.floor(Math.random() * foodEmojis.length)];
+            foodItem.style.left = `${Math.random() * 100}vw`;
+            foodItem.style.animationDuration = `${Math.random() * 10 + 10}s`;
+            foodItem.style.animationDelay = `-${Math.random() * 15}s`;
+            foodItem.style.fontSize = `${Math.random() * 1.5 + 1.5}rem`;
+            animationContainer.appendChild(foodItem);
+        }
+    </script>
+</body>
+</html>
