@@ -84,13 +84,9 @@ Once started, open:
 👉 **[http://localhost:8080/](http://localhost:8080/)**
 
 ---
-
----
-
 ## 🤝 Contributing
 
 Pull requests are welcome!
 Feel free to report bugs or request new features.
 
 Just tell me!
-```
